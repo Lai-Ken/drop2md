@@ -1,0 +1,78 @@
+#!/bin/bash
+# drop2md - 四项自检
+# MIT License, Copyright (c) 2026 Lai-Ken
+# 双击运行；也可在终端执行 ./selftest.command，退出码 0 表示全部通过
+
+SELF=$0
+while [ -h "$SELF" ]; do
+  L=$(readlink "$SELF")
+  case "$L" in
+    /*) SELF=$L ;;
+    *)  SELF=$(dirname "$SELF")/$L ;;
+  esac
+done
+BASE=$(CDPATH= cd -- "$(dirname -- "$SELF")" && pwd -P)
+LOG="${DROP2MD_LOG:-$HOME/Library/Logs/drop2md.log}"
+
+echo "=================================="
+echo "  drop2md 自检"
+echo "  目录 $BASE"
+echo "=================================="
+echo ""
+
+ok=1
+
+if [ -x "$BASE/venv/bin/markitdown" ]; then
+  echo "[1/4] 解析引擎  正常  $("$BASE/venv/bin/markitdown" --version 2>&1 | head -1)"
+else
+  echo "[1/4] 解析引擎  缺失"
+  ok=0
+fi
+
+if [ -x "$BASE/tools/ocr" ]; then
+  echo "[2/4] OCR 引擎  正常"
+else
+  echo "[2/4] OCR 引擎  缺失"
+  ok=0
+fi
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+printf '<h1>自检标题</h1><p>正文</p>' > "$TMP/t.html"
+if "$BASE/convert.sh" "$TMP/t.html" >/dev/null 2>&1 && grep -q "自检标题" "$TMP/t.md" 2>/dev/null; then
+  echo "[3/4] 普通转换  通过"
+else
+  echo "[3/4] 普通转换  失败"
+  ok=0
+fi
+
+PY="$BASE/venv/bin/python"
+[ -x "$PY" ] || PY=$(command -v python3 2>/dev/null)
+TOKEN=""
+if [ -x "$BASE/tools/ocr" ] && [ -n "$PY" ] && [ -f "$BASE/tools/make_test_page.py" ]; then
+  TOKEN=$("$PY" "$BASE/tools/make_test_page.py" "$TMP/t.png" 2>/dev/null)
+fi
+if [ -z "$TOKEN" ]; then
+  echo "[4/4] OCR 识别  跳过（缺 Pillow 或绘图脚本，可重跑 bash install.sh）"
+elif "$BASE/tools/ocr" "$TMP/t.png" > "$TMP/o.md" 2>/dev/null && grep -q "$TOKEN" "$TMP/o.md" 2>/dev/null; then
+  echo "[4/4] OCR 识别  通过"
+else
+  echo "[4/4] OCR 识别  失败"
+  ok=0
+fi
+
+echo ""
+if [ "$ok" = "1" ]; then
+  echo "结论：一切正常，可以把文件拖到桌面 Drop2MD 图标上。"
+else
+  echo "结论：有问题。双击同目录的 repair.command 修复。"
+  echo "日志：$LOG"
+fi
+echo ""
+
+# 双击运行时窗口会立刻关掉，所以等一下；在终端或 CI 里调用则不阻塞
+if [ -t 0 ]; then
+  read -n 1 -s -r -p "按任意键关闭"
+fi
+[ "$ok" = "1" ] || exit 1
