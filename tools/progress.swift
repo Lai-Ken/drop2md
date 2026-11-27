@@ -251,6 +251,13 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool {
         return finished
     }
+
+    // 退出时清掉自己的进度文件，避免临时目录里越攒越多
+    func applicationWillTerminate(_ n: Notification) {
+        poll?.invalidate()
+        closeTimer?.invalidate()
+        try? FileManager.default.removeItem(atPath: progPath)
+    }
 }
 
 let args = CommandLine.arguments
