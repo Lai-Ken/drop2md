@@ -49,6 +49,18 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var task: Process?
     var poll: Timer?
     var closeTimer: Timer?
+    // 每个文件被判定成的类别，收尾时用来讲清楚哪些本来不必转
+    var kinds: [String] = []
+    var lastTotal = 0
+    // OCR 自己上报页数时不带类别，所以要记住上一次判定出的类别
+    var currentKind = ""
+
+    // 读进度文件第三段。scan 扫描件 / text 本身有文字 / img 图片 / 空 未知
+    func readKind() -> String {
+        guard let text = try? String(contentsOfFile: progPath, encoding: .utf8) else { return "" }
+        let parts = text.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" })
+        return parts.count >= 3 ? String(parts[2]) : ""
+    }
 
     func buildWindow() {
         let rect = NSRect(x: 0, y: 0, width: 470, height: 186)
@@ -148,6 +160,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         try? FileManager.default.removeItem(atPath: progPath)
+        currentKind = ""
         titleLabel.stringValue = files[index].0
         let prefix = files.count > 1 ? "文件 \(index + 1)/\(files.count) · " : ""
         statusLabel.stringValue = prefix + "正在解析…"
@@ -172,6 +185,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     self.startNext()
                     return
                 }
+                // OCR 报的进度不带类别，退回用最后一次判定出的类别
+                let k = self.readKind()
+                self.kinds.append(k.isEmpty ? self.currentKind : k)
                 if proc.terminationStatus == 0 {
                     self.okCount += 1
                 } else {
@@ -197,8 +213,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard !finished, !stopped else { return }
         guard let text = try? String(contentsOfFile: progPath, encoding: .utf8) else { return }
         // 必须按任意空白切分：文件末尾带换行，直接 split(separator:" ") 会让 "50\n" 解析失败
-        let parts = text.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" })
-            .compactMap { Int($0) }
+        let tokens = text.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" })
+        let kind = tokens.count >= 3 ? String(tokens[2]) : ""
+        if !kind.isEmpty { currentKind = kind }
+        let parts = tokens.compactMap { Int($0) }
         guard parts.count >= 2 else { return }
         let prefix = files.count > 1 ? "文件 \(index + 1)/\(files.count) · " : ""
 
@@ -208,7 +226,13 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 bar.isIndeterminate = true
                 bar.startAnimation(nil)
             }
-            statusLabel.stringValue = prefix + (parts[1] == 0 ? "正在判断文件类型…" : "正在转换…")
+            let what: String
+            if parts[1] == 0 {
+                what = currentKind == "scan" ? "正在读取页数…" : "正在提取文字…"
+            } else {
+                what = "正在转换…"
+            }
+            statusLabel.stringValue = prefix + what
             return
         }
         if bar.isIndeterminate {
@@ -217,12 +241,39 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let done = min(parts[0], parts[1])
         let total = parts[1]
+        lastTotal = total
         bar.doubleValue = Double(done) / Double(total)
         if done >= total {
             statusLabel.stringValue = prefix + "正在整理结果…"
+        } else if done == 0 {
+            statusLabel.stringValue = prefix + "共 \(total) 页，开始识别…"
         } else {
             statusLabel.stringValue = prefix + "第 \(done) / \(total) 页"
         }
+    }
+
+    // 收尾文案。核心目标是把「这一次其实没必要用我」讲清楚，
+    // 免得下次又为了一个本身能直接打开的文件等上几十秒。
+    func summaryText() -> String {
+        if stopped {
+            return "已停止：成功 \(okCount) 个，其余未处理"
+        }
+        let needless = kinds.filter { $0 == "text" }.count
+        if needless > 0 {
+            if okCount == 1 {
+                return "转好了。这类文件本身能直接打开读，其实不必转"
+            }
+            if needless == okCount {
+                return "完成 \(okCount) 个。这些本身都能直接打开读，其实不必转"
+            }
+            return "完成：成功 \(okCount) 个，其中 \(needless) 个本身能直接读"
+        }
+        if okCount == 1 && kinds.first == "scan" && lastTotal > 1 {
+            return "提取完成，共 \(lastTotal) 页"
+        }
+        var s = "完成：成功 \(okCount) 个"
+        if failCount > 0 { s += "，失败 \(failCount) 个" }
+        return s
     }
 
     func complete() {
@@ -230,9 +281,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if bar.isIndeterminate { bar.stopAnimation(nil) }
         bar.isIndeterminate = false
         bar.doubleValue = stopped ? 0 : 1
-        var summary = "完成：成功 \(okCount) 个"
-        if failCount > 0 { summary += "，失败 \(failCount) 个" }
-        if stopped { summary = "已停止：成功 \(okCount) 个，其余未处理" }
+        let summary = summaryText()
         statusLabel.stringValue = summary
         hideButton.title = "关闭"
         stopButton.isHidden = true

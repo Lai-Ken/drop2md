@@ -50,18 +50,24 @@ done
 
 EXT=$(printf '%s' "${BASE_NAME##*.}" | tr 'A-Z' 'a-z')
 
+# 文件类别，随进度一起报给窗口，用来决定说什么话
+#   scan 扫描件，本工具的主场
+#   text 有文字层的文档，直接打开复制更快
+#   img  单张图片
+KIND=text
+
+# 收尾不写进度：窗口靠进程退出判断完成，页数由 OCR 自己报（mdls 读不到 /tmp 等未索引位置）
 finish() {
-  prog 1 1
   if [ -s "$OUT" ]; then exit 0; fi
   rm -f "$OUT"
   echo "$STAMP 转换失败: $M" >> "$LOG"
   exit 2
 }
 
-# 进度上报：写「已完成 总数」到窗口进程指定的文件，没有该变量就什么都不做
+# 进度上报：写「已完成 总数 类别」到窗口进程指定的文件，没有该变量就什么都不做
 prog() {
   if [ -n "${DROP2MD_PROGRESS:-}" ]; then
-    printf '%s %s\n' "$1" "$2" > "$DROP2MD_PROGRESS" 2>/dev/null
+    printf '%s %s %s\n' "$1" "$2" "${3:-}" > "$DROP2MD_PROGRESS" 2>/dev/null
   fi
 }
 
@@ -78,14 +84,17 @@ case "$EXT" in
       # 正常文字版每页至少几百字符；扫描版只有零星水印或通知页
       if [ "$PER" -ge 100 ]; then
         mv "$OUT.tmp" "$OUT"
-        prog 1 1
+        KIND=text
+        echo "$STAMP 文字版 PDF，每页约 $PER 字符，直接提取: $M" >> "$LOG"
+        prog 1 1 text
         exit 0
       fi
     fi
     rm -f "$OUT.tmp"
     echo "$STAMP 每页文字约 $PER 字符，判定为扫描件，改用 OCR: $M" >> "$LOG"
-    case "$PAGES" in ''|*[!0-9]*) PAGES=1 ;; esac
-    prog 0 "$PAGES"
+    KIND=scan
+    # 先报「页数未知」让窗口转圈，OCR 一开口就会报出真实页数
+    prog 0 0 scan
     if [ -x "$OCR" ]; then
       "$OCR" "$M" > "$OUT.raw" 2>>"$LOG"
     else
@@ -104,7 +113,8 @@ case "$EXT" in
     finish
     ;;
   jpg|jpeg|png|tif|tiff|heic|bmp|webp)
-    prog 0 1
+    KIND=img
+    prog 0 1 img
     if [ -x "$OCR" ]; then
       "$OCR" "$M" > "$OUT" 2>>"$LOG"
       finish
@@ -114,7 +124,8 @@ case "$EXT" in
     ;;
   *)
     # 页数无法拆分的工作量，用负数通知窗口切到不确定态，避免进度条卡在 0% 像死机
-    prog 0 -1
+    KIND=text
+    prog 0 -1 text
     "$MD" "$M" > "$OUT" 2>>"$LOG"
     finish
     ;;

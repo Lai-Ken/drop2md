@@ -1,19 +1,27 @@
 # drop2md
 
-把一个文件拖到图标上，同目录立刻得到一份 Markdown。全程在本机完成，文件不上传任何服务器。
+**扫描件专用工具。** 把扫描版 PDF 或图片拖到图标上，本机识别成中文文本，同目录得到一份 Markdown。全程离线，文件不上传任何服务器。
 
 ![platform](https://img.shields.io/badge/platform-macOS%2013%2B%20Apple%20Silicon-lightgrey)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![markitdown](https://img.shields.io/badge/MarkItDown-0.1.9%20pinned-green)
 ![license](https://img.shields.io/badge/license-MIT-yellow)
 
-专为两件事做的：
+## 什么时候该用它
 
-1. 把 Word、PPT、Excel、HTML、文字版 PDF 转成可编辑、可检索、能喂给 AI 的纯文本。
-2. 把扫描版 PDF 和图片用 macOS 自带的 Vision 引擎识别成中文文本，不需要下载模型、不需要联网、不需要上传。
+只有一种情况值得动用它：**文件里没有文字层，选中复制不出来**。
+
+| 你的文件 | 该怎么做 |
+|---|---|
+| 扫描版 PDF、手机拍的讲义、截图 | 用它。手工完全做不到 |
+| 文字版 PDF | 直接打开，⌘A ⌘C 更快 |
+| Word / PPT / Excel | 直接打开就能读，转换只是留个备份 |
+| 网页 / HTML | 浏览器里存成文本更快 |
+
+后三类它照样能转，但转完会在窗口里写明「这类文件本身能直接打开读，其实不必转」。这不是委婉推脱，是提醒下次省掉这一步。
 
 ```
-学习资料/讲义.pdf  ──拖──▶  学习资料/讲义.md
+学习资料/讲义扫描件.pdf  ──拖──▶  学习资料/讲义扫描件.md
 ```
 
 ## 安装
@@ -49,6 +57,7 @@ bash install.sh
 | 进度来自转换进程本身 | 每识别完一页就更新，不是按时间瞎猜。Word、PPT 这类无法按页计的工作量显示流动条纹 |
 | 想让它消失就点「隐藏窗口」或窗口左上角的红点 | 只是隐藏，转换照常在后台跑完，结束后弹一条系统通知 |
 | 完成后自动关闭 | 结果汇总显示 3 秒后窗口自己消失，不用手动关 |
+| 会直说这一次该不该用它 | 扫描件报「提取完成，共 50 页」；本身带文字的文件报「这类文件本身能直接打开读，其实不必转」，系统通知里也一样 |
 | 不想等就点「停止转换」 | 立即中断当前文件，不再二次确认，剩余文件也不处理 |
 | 不抢焦点、不挡操作 | 窗口不置灰、不是模态框，可以随时切到别的程序继续干活 |
 
@@ -70,14 +79,18 @@ bash install.sh
 
 整理失败不影响转换，会自动退回逐页原文。
 
-## 支持格式
+## 能力范围
 
-| 类型 | 扩展名 | 引擎 | 速度 |
-|---|---|---|---|
-| 文档 | docx、pptx、xlsx、xls、csv、html、epub、json、xml | MarkItDown | 秒级 |
-| 文字版 PDF | pdf | MarkItDown | 秒级 |
-| 扫描版 PDF | pdf | Vision OCR | 每页 1-4 秒 |
-| 图片 | jpg、jpeg、png、tif、tiff、heic、bmp、webp | Vision OCR | 1-3 秒 |
+主力是扫描件，其余格式属于顺带支持。
+
+| 类型 | 扩展名 | 引擎 | 速度 | 定位 |
+|---|---|---|---|---|
+| 扫描版 PDF | pdf | Vision OCR | 每页约 0.3 秒 | **主力场景** |
+| 图片 | jpg、jpeg、png、tif、tiff、heic、bmp、webp | Vision OCR | 1-3 秒 | 主力场景 |
+| 文字版 PDF | pdf | MarkItDown | 秒级 | 顺带，转完会提示不必转 |
+| 文档 | docx、pptx、xlsx、xls、csv、html、epub、json、xml | MarkItDown | 秒级 | 顺带，转完会提示不必转 |
+
+实测速度（M 系列芯片）：50 页扫描件约 14 秒，500 页约 100 秒。
 
 不支持：加密文档、整页手写笔记（识别率很低）、纯图形无文字的页面。
 
@@ -115,6 +128,10 @@ bash repair.command        # 重建环境，等价 install.sh --repair
 8. **`mdls` 被禁用时页数估算会失真。** 判定扫描件依赖 Spotlight 的元数据，若系统关闭了 Spotlight 索引，页数会退化成 1，带水印说明页的扫描书可能被误判成文字版。
 
 ## 常见问题
+
+**完成后提示「这类文件本身能直接打开读」是什么意思**
+
+说明这个文件带文字层，用不上 OCR。比如能选中文字的 PDF，或者一份 Word，直接打开就能读、就能复制，走这一趟只是多花几秒。结果仍然生成了，提示只是告诉你下次可以省掉这一步。
 
 **双击图标提示「无法打开，因为无法验证开发者」**
 右键点图标选「打开」，或执行 `xattr -dr com.apple.quarantine ~/Applications/Drop2MD.app`。这是本地编译应用没有公证的正常现象，不是恶意软件。
