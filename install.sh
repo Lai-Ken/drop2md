@@ -203,5 +203,5 @@ say "  日志      ${DROP2MD_LOG:-$HOME/Library/Logs/drop2md.log}"
 [ -x "$BASE/venv/bin/markitdown" ] && say "  文档引擎  $("$BASE/venv/bin/markitdown" --version 2>&1 | head -1)"
 if [ -x "$BASE/tools/ocr" ]; then say "  OCR      可用"; else say "  OCR      不可用（见上方提示）"; fi
 if [ -x "$BASE/tools/drop2md-ui" ]; then say "  进度窗口 可用"; fi
-[ -d "$HOME/Applications/喂给AI.app" ] && say "  图标      ~/Applications/喂给AI.app"
-printf '\n下一步：双击 selftest.command 做一次自检，或把文件拖到桌面「喂给AI」图标上。\n'
+[ -d "$HOME/Applications/拾字.app" ] && say "  图标      ~/Applications/拾字.app"
+printf '\n下一步：双击 selftest.command 做一次自检，或把文件拖到桌面「拾字」图标上。\n'

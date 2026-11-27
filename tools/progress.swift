@@ -26,7 +26,7 @@ func notify(_ text: String) {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
     let msg = text.replacingOccurrences(of: "\"", with: "'")
-    p.arguments = ["-e", "display notification \"\(msg)\" with title \"喂给AI\""]
+    p.arguments = ["-e", "display notification \"\(msg)\" with title \"拾字\""]
     try? p.run()
 }
 
@@ -68,7 +68,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
                           styleMask: [.titled, .closable],
                           backing: .buffered,
                           defer: false)
-        window.title = "喂给AI"
+        window.title = "拾字"
         window.delegate = self
         window.isReleasedWhenClosed = false
         // 浮在普通窗口之上，避免被浏览器、微信等盖住；不是模态，别处照常操作

@@ -9,7 +9,7 @@ set -u
 
 BASE=$(cd "$(dirname "$0")/.." && pwd -P)
 TPL="$BASE/droplet/drop2md.applescript"
-APPNAME="喂给AI"
+APPNAME="拾字"
 APP="$HOME/Applications/$APPNAME.app"
 LINK="$HOME/Desktop/$APPNAME"
 TMPSCRIPT="${TMPDIR:-/tmp}/drop2md_build.applescript"
@@ -57,16 +57,17 @@ if [ -f "$ICNS" ]; then
 fi
 
 # 清掉旧名字的残留，免得桌面上摆着两个图标
-OLD_APP="$HOME/Applications/Drop2MD.app"
-OLD_LINK="$HOME/Desktop/Drop2MD"
-if [ "$OLD_APP" != "$APP" ] && [ -d "$OLD_APP" ]; then
-  rm -rf "$OLD_APP"
-  printf '  已移除旧应用 %s\n' "$OLD_APP"
-fi
-if [ "$OLD_LINK" != "$LINK" ] && [ -L "$OLD_LINK" ]; then
-  rm -f "$OLD_LINK"
-  printf '  已移除旧快捷方式 %s\n' "$OLD_LINK"
-fi
+for old in "Drop2MD" "喂给AI"; do
+  [ "$old" = "$APPNAME" ] && continue
+  if [ -d "$HOME/Applications/$old.app" ]; then
+    rm -rf "$HOME/Applications/$old.app"
+    printf '  已移除旧应用 %s\n' "$old.app"
+  fi
+  if [ -L "$HOME/Desktop/$old" ]; then
+    rm -f "$HOME/Desktop/$old"
+    printf '  已移除旧快捷方式 %s\n' "$old"
+  fi
+done
 
 rm -f "$TMPSCRIPT"
 

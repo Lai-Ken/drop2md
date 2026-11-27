@@ -1,8 +1,8 @@
-# 喂给AI
+# 拾字
 
 把文件拖到桌面图标上，本机转成一份纯文本，紧挨着原文件放。全程离线，文件不上传任何服务器。
 
-仓库名沿用了 `drop2md`，桌面上的应用名是**喂给AI**。
+仓库名沿用了 `drop2md`，桌面上的应用名是**拾字**。
 
 ![platform](https://img.shields.io/badge/platform-macOS%2013%2B%20Apple%20Silicon-lightgrey)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
@@ -40,7 +40,7 @@ bash install.sh
 
 必须用 `bash install.sh`，不要用 `./install.sh`。从 GitHub 下载的压缩包会丢失可执行位，直接运行会报 `Permission denied`，脚本内部会自己补回权限。
 
-安装过程会做五件事：建一个独立的 Python 环境、装 MarkItDown 依赖、用 `swiftc` 编译 OCR 组件、编译进度窗口、生成图标并把 `喂给AI.app` 装到 `~/Applications`（同时建一个桌面快捷方式）。首次安装需要联网下载约 100-150MB。
+安装过程会做五件事：建一个独立的 Python 环境、装 MarkItDown 依赖、用 `swiftc` 编译 OCR 组件、编译进度窗口、生成图标并把 `拾字.app` 装到 `~/Applications`（同时建一个桌面快捷方式）。首次安装需要联网下载约 100-150MB。
 
 需要 macOS 13 以上、Apple Silicon 芯片。需要命令行工具：如果提示缺 `swiftc`，执行 `xcode-select --install` 后重跑。
 
@@ -50,8 +50,8 @@ bash install.sh
 
 | 方式 | 操作 |
 |---|---|
-| 拖拽 | 把文件拖到桌面的 `喂给AI` 图标上，可以一次拖多个 |
-| 右键 | 选中文件，右键「打开方式」→ 喂给AI |
+| 拖拽 | 把文件拖到桌面的 `拾字` 图标上，可以一次拖多个 |
+| 右键 | 选中文件，右键「打开方式」→ 拾字 |
 | 命令行 | `./convert.sh 报告.pdf` |
 
 输出落在源文件旁边，同名加 `.md` 后缀。原文件不会被改动。如果已有同名 md，新文件叫 `报告-1.md`，不会覆盖你的笔记。
@@ -146,11 +146,11 @@ bash repair.command        # 重建环境，等价 install.sh --repair
 看体积。原始文件 1MB 以上、转成纯文本后不到一半，才算「转得有收益」，这时会报省 token；否则体积本来就小，转了也省不下什么。
 
 **双击图标提示「无法打开，因为无法验证开发者」**
-右键点图标选「打开」，或执行 `xattr -dr com.apple.quarantine ~/Applications/Drop2MD.app`。这是本地编译应用没有公证的正常现象，不是恶意软件。
+右键点图标选「打开」，或执行 `xattr -dr com.apple.quarantine ~/Applications/拾字.app`。这是本地编译应用没有公证的正常现象，不是恶意软件。
 
 **拖了文件没有任何反应**
 
-先看屏幕右上角有没有出现 `喂给AI` 窗口。没有窗口就先跑 `bash selftest.command` 看四项，多半是环境没装好，或仓库目录被移动过（App 里烧死了安装时的绝对路径，移动后要重跑 `bash install.sh`）。窗口出现了但进度一直不动、日志也停在旧时间，说明转换进程被杀，重拖一次即可。
+先看屏幕右上角有没有出现 `拾字` 窗口。没有窗口就先跑 `bash selftest.command` 看四项，多半是环境没装好，或仓库目录被移动过（App 里烧死了安装时的绝对路径，移动后要重跑 `bash install.sh`）。窗口出现了但进度一直不动、日志也停在旧时间，说明转换进程被杀，重拖一次即可。
 
 **进度窗口被我关掉了，转换还在跑吗**
 
@@ -209,7 +209,7 @@ bash install.sh --offline
 ## 卸载
 
 ```bash
-rm -rf ~/Applications/喂给AI.app ~/Desktop/喂给AI
+rm -rf ~/Applications/拾字.app ~/Desktop/拾字
 rm -rf ~/Library/Logs/drop2md.log
 rm -rf /path/to/drop2md          # 仓库目录，含 venv
 ```
