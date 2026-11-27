@@ -51,15 +51,24 @@ done
 EXT=$(printf '%s' "${BASE_NAME##*.}" | tr 'A-Z' 'a-z')
 
 finish() {
+  prog 1 1
   if [ -s "$OUT" ]; then exit 0; fi
   rm -f "$OUT"
   echo "$STAMP 转换失败: $M" >> "$LOG"
   exit 2
 }
 
+# 进度上报：写「已完成 总数」到窗口进程指定的文件，没有该变量就什么都不做
+prog() {
+  if [ -n "${DROP2MD_PROGRESS:-}" ]; then
+    printf '%s %s\n' "$1" "$2" > "$DROP2MD_PROGRESS" 2>/dev/null
+  fi
+}
+
 case "$EXT" in
   pdf)
     PER=0
+    prog 0 0
     if "$MD" "$M" > "$OUT.tmp" 2>>"$LOG"; then
       SIZE=$(wc -c < "$OUT.tmp" | tr -d ' ')
       PAGES=$(mdls -name kMDItemNumberOfPages -raw "$M" 2>/dev/null)
@@ -69,11 +78,14 @@ case "$EXT" in
       # 正常文字版每页至少几百字符；扫描版只有零星水印或通知页
       if [ "$PER" -ge 100 ]; then
         mv "$OUT.tmp" "$OUT"
+        prog 1 1
         exit 0
       fi
     fi
     rm -f "$OUT.tmp"
     echo "$STAMP 每页文字约 $PER 字符，判定为扫描件，改用 OCR: $M" >> "$LOG"
+    case "$PAGES" in ''|*[!0-9]*) PAGES=1 ;; esac
+    prog 0 "$PAGES"
     if [ -x "$OCR" ]; then
       "$OCR" "$M" > "$OUT.raw" 2>>"$LOG"
     else
@@ -92,6 +104,7 @@ case "$EXT" in
     finish
     ;;
   jpg|jpeg|png|tif|tiff|heic|bmp|webp)
+    prog 0 1
     if [ -x "$OCR" ]; then
       "$OCR" "$M" > "$OUT" 2>>"$LOG"
       finish
@@ -100,6 +113,8 @@ case "$EXT" in
     finish
     ;;
   *)
+    # 页数无法拆分的工作量，用负数通知窗口切到不确定态，避免进度条卡在 0% 像死机
+    prog 0 -1
     "$MD" "$M" > "$OUT" 2>>"$LOG"
     finish
     ;;

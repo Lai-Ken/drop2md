@@ -68,6 +68,13 @@ func emit(_ text: String) {
     FileHandle.standardOutput.write(text.data(using: .utf8)!)
 }
 
+// 进度上报：把「已完成页数 总页数」原子写入环境变量指定的文件，供进度窗口轮询
+let progressPath = ProcessInfo.processInfo.environment["DROP2MD_PROGRESS"]
+func progress(_ done: Int, _ total: Int) {
+    guard let p = progressPath, total > 0 else { return }
+    try? "\(done) \(total)\n".write(toFile: p, atomically: true, encoding: .utf8)
+}
+
 let isPDF = path.lowercased().hasSuffix(".pdf")
 
 if isPDF, let doc = PDFDocument(url: url) {
@@ -77,6 +84,7 @@ if isPDF, let doc = PDFDocument(url: url) {
         exit(3)
     }
     for i in 0..<total {
+        progress(i, total)
         autoreleasepool {
             guard let page = doc.page(at: i) else { return }
             // 有文字层的页直接取文字，比识别更准也更快；没有才渲染识别
@@ -101,8 +109,10 @@ if isPDF, let doc = PDFDocument(url: url) {
             emit("\n\n")
         }
     }
+    progress(total, total)
 } else if let src = CGImageSourceCreateWithURL(url as CFURL, nil),
           let img = CGImageSourceCreateImageAtIndex(src, 0, nil) {
+    progress(0, 1)
     let lines = recognize(img)
     if lines.isEmpty {
         FileHandle.standardError.write("图片无可识别文字\n".data(using: .utf8)!)
@@ -110,6 +120,7 @@ if isPDF, let doc = PDFDocument(url: url) {
     }
     emit(lines.joined(separator: "\n"))
     emit("\n")
+    progress(1, 1)
 } else {
     FileHandle.standardError.write("无法读取文件: \(path)\n".data(using: .utf8)!)
     exit(5)

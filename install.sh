@@ -158,6 +158,34 @@ else
   fi
 fi
 
+# 进度窗口程序：编不出来也不阻塞转换，只是没有进度条
+if [ -x "$BASE/tools/drop2md-ui" ] && [ "$REPAIR" -eq 0 ]; then
+  :
+elif command -v swiftc >/dev/null 2>&1; then
+  say "  编译进度窗口"
+  UISRC="$BASE/tools/progress.swift"
+  UIOUT="$BASE/tools/drop2md-ui"
+  UIFR="-framework AppKit -framework Foundation"
+  rm -f "$UIOUT"
+  UI_OK=0
+  if swiftc -O "$UISRC" -o "$UIOUT" $UIFR 2>/tmp/drop2md_ui.log; then
+    UI_OK=1
+  else
+    for s in $(xcrun --show-sdk-path 2>/dev/null) /Library/Developer/CommandLineTools/SDKs/MacOSX*.sdk; do
+      [ -d "$s" ] || continue
+      if swiftc -O "$UISRC" -o "$UIOUT" -sdk "$s" $UIFR 2>/tmp/drop2md_ui.log; then
+        UI_OK=1
+        break
+      fi
+    done
+  fi
+  if [ "$UI_OK" -eq 1 ]; then
+    say "  进度窗口 完成"
+  else
+    warn "进度窗口编译失败，拖拽时会退化为无进度模式（报错在 /tmp/drop2md_ui.log）"
+  fi
+fi
+
 # ---------- 4. 桌面图标 ----------
 step 6/6 "安装拖拽图标"
 if [ "$SKIP_APP" -eq 1 ]; then
@@ -174,5 +202,6 @@ say "  目录      $BASE"
 say "  日志      ${DROP2MD_LOG:-$HOME/Library/Logs/drop2md.log}"
 [ -x "$BASE/venv/bin/markitdown" ] && say "  文档引擎  $("$BASE/venv/bin/markitdown" --version 2>&1 | head -1)"
 if [ -x "$BASE/tools/ocr" ]; then say "  OCR      可用"; else say "  OCR      不可用（见上方提示）"; fi
+if [ -x "$BASE/tools/drop2md-ui" ]; then say "  进度窗口 可用"; fi
 [ -f "$HOME/Applications/Drop2MD.app" ] && say "  图标      ~/Applications/Drop2MD.app"
 printf '\n下一步：双击 selftest.command 做一次自检，或把文件拖到桌面 Drop2MD 图标上。\n'

@@ -4,6 +4,7 @@ wheels
 wheels/
 vendor/
 tools/ocr
+tools/drop2md-ui
 logs/
 *.log
 __pycache__/

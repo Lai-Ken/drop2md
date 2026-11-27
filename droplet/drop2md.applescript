@@ -1,58 +1,32 @@
+-- drop2md - 拖拽入口
+-- MIT License, Copyright (c) 2026 Lai-Ken
+--
+-- 职责只有一件：把文件列表交给进度窗口程序，自己立刻返回。
+-- 预检弹窗已去掉，进度显示与结果汇总都由 drop2md-ui 负责，
+-- 这样拖进几百页的扫描件时图标不会卡住，也不会出现无法关闭的对话框。
+
 on run
-	display dialog "把一个或多个文件拖到这个图标上。" & return & return & "同目录会生成同名 .md 文件，原文件不会被改动。" buttons {"好"} default button 1 with icon note giving up after 10
+	display dialog "把一个或多个文件拖到这个图标上。" & return & return & "同目录会生成同名 .md 文件，原文件不会被改动。" buttons {"好"} default button 1 with icon note giving up after 8
 end run
 
 on open theFiles
-	set converter to "__DROP2MD_HOME__/convert.sh"
-	set engine to "__DROP2MD_HOME__/venv/bin/markitdown"
+	set base to "__DROP2MD_HOME__"
+	set helper to base & "/tools/drop2md-ui"
+	set converter to base & "/convert.sh"
+
 	try
-		do shell script "test -x " & quoted form of converter
-		do shell script "test -x " & quoted form of engine
+		do shell script "test -x " & quoted form of helper & " && test -x " & quoted form of converter
 	on error
 		display dialog "转换环境缺失。" & return & return & "修复方法：在 drop2md 目录里执行 bash install.sh，或双击 repair.command。" buttons {"好"} default button 1 with icon caution giving up after 30
 		return
 	end try
 
-	-- 页数多的文件要跑很久，先算个大概时间告诉用户，否则会以为卡死
-	set heavy to ""
+	set argList to ""
 	repeat with f in theFiles
-		set p to POSIX path of f
-		set n to 0
-		try
-			set nStr to do shell script "mdls -name kMDItemNumberOfPages -raw " & quoted form of p & " 2>/dev/null | tr -dc 0-9"
-			if nStr is not "" then set n to nStr as integer
-		end try
-		if n >= 60 then
-			set heavy to heavy & "· " & (name of (info for f)) & "　" & n & " 页，约 " & (round (n * 4 / 60) rounding up) & " 分钟" & return
-		end if
+		set argList to argList & " " & quoted form of (POSIX path of f)
 	end repeat
-	if heavy is not "" then
-		display dialog "以下文件是图片型扫描件，需要逐页识别：" & return & return & heavy & return & "期间不会显示进度，完成后会再弹窗，请勿重复拖动。" buttons {"开始", "取消"} default button 1 with icon note giving up after 30
-	end if
 
-	set okCount to 0
-	set failCount to 0
-	set doneList to ""
-	with timeout of 14400 seconds
-		repeat with f in theFiles
-			set p to POSIX path of f
-			try
-				do shell script converter & " " & quoted form of p
-				set okCount to okCount + 1
-				set doneList to doneList & (name of (info for f)) & return
-			on error
-				set failCount to failCount + 1
-			end try
-		end repeat
-	end timeout
-
-	set msg to "转换完成，成功 " & okCount & " 个"
-	if failCount > 0 then
-		set msg to msg & "，失败 " & failCount & " 个"
-		set msg to msg & return & return & "常见原因：文档加密、页面全是图形或手写。" & return & "详情见 ~/Library/Logs/drop2md.log"
-	end if
-	try
-		display notification msg with title "转Markdown"
-	end try
-	display dialog msg buttons {"好"} default button 1 with icon note giving up after 20
+	-- nohup 让窗口进程独立于本图标运行，图标随即退出，后续交互不被遮挡
+	set logPath to (POSIX path of (path to library folder from user domain)) & "Logs/drop2md.log"
+	do shell script "nohup " & quoted form of helper & " " & quoted form of converter & argList & " >> " & quoted form of logPath & " 2>&1 &"
 end open
