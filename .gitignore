@@ -5,6 +5,8 @@ wheels/
 vendor/
 tools/ocr
 tools/drop2md-ui
+# 生成的图标产物，由 tools/make_icon.py 现做
+build/
 logs/
 *.log
 __pycache__/

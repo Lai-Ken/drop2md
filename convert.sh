@@ -49,12 +49,15 @@ while [ -e "$OUT" ]; do
 done
 
 EXT=$(printf '%s' "${BASE_NAME##*.}" | tr 'A-Z' 'a-z')
+# 源文件字节数，用来判断转成纯文本后能省多少
+SRC_BYTES=$(wc -c < "$M" | tr -d ' ')
 
-# 文件类别，随进度一起报给窗口，用来决定说什么话
-#   scan 扫描件，本工具的主场
-#   text 有文字层的文档，直接打开复制更快
-#   img  单张图片
-KIND=text
+# 文件类别，随进度一起报给窗口。判据是「AI 读这个文件有多费劲」：
+#   scan  没有文字层，AI 提取不出内容，必须识别   → 本工具的主场
+#   bulky 有文字层但体量大，上传慢或超限，压成纯文本更省 token
+#   light 有文字层且体量小，AI 直接就能读，不必转
+#   img   图片，要转成文字才能喂给纯文本模型
+KIND=light
 
 # 收尾不写进度：窗口靠进程退出判断完成，页数由 OCR 自己报（mdls 读不到 /tmp 等未索引位置）
 finish() {
@@ -84,9 +87,15 @@ case "$EXT" in
       # 正常文字版每页至少几百字符；扫描版只有零星水印或通知页
       if [ "$PER" -ge 100 ]; then
         mv "$OUT.tmp" "$OUT"
-        KIND=text
-        echo "$STAMP 文字版 PDF，每页约 $PER 字符，直接提取: $M" >> "$LOG"
-        prog 1 1 text
+        OUT_BYTES=$(wc -c < "$OUT" | tr -d ' ')
+        # 体积大幅缩小才值得转：原文件至少 1MB，且纯文本不到它的一半
+        if [ "$SRC_BYTES" -ge 1048576 ] && [ "$OUT_BYTES" -lt $((SRC_BYTES / 2)) ]; then
+          KIND=bulky
+        else
+          KIND=light
+        fi
+        echo "$STAMP 文字版 PDF，每页约 $PER 字符，$SRC_BYTES → $OUT_BYTES 字节，类别 $KIND: $M" >> "$LOG"
+        prog 1 1 "$KIND"
         exit 0
       fi
     fi
@@ -96,7 +105,8 @@ case "$EXT" in
     # 先报「页数未知」让窗口转圈，OCR 一开口就会报出真实页数
     prog 0 0 scan
     if [ -x "$OCR" ]; then
-      "$OCR" "$M" > "$OUT.raw" 2>>"$LOG"
+      # 把类别一并传给 OCR，让它每条进度都带上，窗口就不会漏判
+      DROP2MD_KIND=scan "$OCR" "$M" > "$OUT.raw" 2>>"$LOG"
     else
       echo "$STAMP OCR 组件缺失" >> "$LOG"
       exit 2
@@ -117,16 +127,26 @@ case "$EXT" in
     prog 0 1 img
     if [ -x "$OCR" ]; then
       "$OCR" "$M" > "$OUT" 2>>"$LOG"
+      prog 1 1 img
       finish
     fi
     "$MD" "$M" > "$OUT" 2>>"$LOG"
+    prog 1 1 img
     finish
     ;;
   *)
     # 页数无法拆分的工作量，用负数通知窗口切到不确定态，避免进度条卡在 0% 像死机
-    KIND=text
-    prog 0 -1 text
+    prog 0 -1
     "$MD" "$M" > "$OUT" 2>>"$LOG"
+    OUT_BYTES=$(wc -c < "$OUT" 2>/dev/null | tr -d ' ')
+    case "$OUT_BYTES" in ''|*[!0-9]*) OUT_BYTES=0 ;; esac
+    if [ "$SRC_BYTES" -ge 1048576 ] && [ "$OUT_BYTES" -lt $((SRC_BYTES / 2)) ]; then
+      KIND=bulky
+    else
+      KIND=light
+    fi
+    echo "$STAMP 文档，$SRC_BYTES → $OUT_BYTES 字节，类别 $KIND: $M" >> "$LOG"
+    prog 1 1 "$KIND"
     finish
     ;;
 esac

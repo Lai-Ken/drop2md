@@ -1,24 +1,30 @@
-# drop2md
+# 喂给AI
 
-**扫描件专用工具。** 把扫描版 PDF 或图片拖到图标上，本机识别成中文文本，同目录得到一份 Markdown。全程离线，文件不上传任何服务器。
+把文件拖到桌面图标上，本机转成一份纯文本，紧挨着原文件放。全程离线，文件不上传任何服务器。
+
+仓库名沿用了 `drop2md`，桌面上的应用名是**喂给AI**。
 
 ![platform](https://img.shields.io/badge/platform-macOS%2013%2B%20Apple%20Silicon-lightgrey)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![markitdown](https://img.shields.io/badge/MarkItDown-0.1.9%20pinned-green)
 ![license](https://img.shields.io/badge/license-MIT-yellow)
 
-## 什么时候该用它
+## 判断标准：AI 读这个文件费不费劲
 
-只有一种情况值得动用它：**文件里没有文字层，选中复制不出来**。
+| 你的文件 | AI 读起来怎么样 | 该不该转 |
+|---|---|---|
+| 扫描版 PDF、手机拍的讲义、截图 | 读不出字，一个字符都提取不到 | **必须转**，这是它的主场 |
+| 大体积文档（原始 1MB 以上，转出来小很多） | 能读，但上传慢、吃上下文 | **值得转**，压成纯文本省 token |
+| 小体积文字版 PDF、Word、PPT | 直接就能读 | 不必转 |
+| 网页、HTML | 直接就能读 | 不必转 |
 
-| 你的文件 | 该怎么做 |
+四类它都会处理，只是转完会直接告诉你这一次值不值：
+
+| 判定 | 窗口和通知里的话 |
 |---|---|
-| 扫描版 PDF、手机拍的讲义、截图 | 用它。手工完全做不到 |
-| 文字版 PDF | 直接打开，⌘A ⌘C 更快 |
-| Word / PPT / Excel | 直接打开就能读，转换只是留个备份 |
-| 网页 / HTML | 浏览器里存成文本更快 |
-
-后三类它照样能转，但转完会在窗口里写明「这类文件本身能直接打开读，其实不必转」。这不是委婉推脱，是提醒下次省掉这一步。
+| 扫描件 | 已识别 50 页，现在 AI 能读了 |
+| 大体积 | 已压成纯文本，喂给 AI 更省 token |
+| 小体积 | 转好了。这文件 AI 本来就能直接读 |
 
 ```
 学习资料/讲义扫描件.pdf  ──拖──▶  学习资料/讲义扫描件.md
@@ -34,7 +40,7 @@ bash install.sh
 
 必须用 `bash install.sh`，不要用 `./install.sh`。从 GitHub 下载的压缩包会丢失可执行位，直接运行会报 `Permission denied`，脚本内部会自己补回权限。
 
-安装过程会做四件事：建一个独立的 Python 环境、装 MarkItDown 依赖、用 `swiftc` 编译 OCR 组件、把 `Drop2MD.app` 装到 `~/Applications` 并在桌面建一个快捷方式。首次安装需要联网下载约 100-150MB。
+安装过程会做五件事：建一个独立的 Python 环境、装 MarkItDown 依赖、用 `swiftc` 编译 OCR 组件、编译进度窗口、生成图标并把 `喂给AI.app` 装到 `~/Applications`（同时建一个桌面快捷方式）。首次安装需要联网下载约 100-150MB。
 
 需要 macOS 13 以上、Apple Silicon 芯片。需要命令行工具：如果提示缺 `swiftc`，执行 `xcode-select --install` 后重跑。
 
@@ -44,8 +50,8 @@ bash install.sh
 
 | 方式 | 操作 |
 |---|---|
-| 拖拽 | 把文件拖到桌面的 `Drop2MD` 图标上，可以一次拖多个 |
-| 右键 | 选中文件，右键「打开方式」→ Drop2MD |
+| 拖拽 | 把文件拖到桌面的 `喂给AI` 图标上，可以一次拖多个 |
+| 右键 | 选中文件，右键「打开方式」→ 喂给AI |
 | 命令行 | `./convert.sh 报告.pdf` |
 
 输出落在源文件旁边，同名加 `.md` 后缀。原文件不会被改动。如果已有同名 md，新文件叫 `报告-1.md`，不会覆盖你的笔记。
@@ -57,7 +63,7 @@ bash install.sh
 | 进度来自转换进程本身 | 每识别完一页就更新，不是按时间瞎猜。Word、PPT 这类无法按页计的工作量显示流动条纹 |
 | 想让它消失就点「隐藏窗口」或窗口左上角的红点 | 只是隐藏，转换照常在后台跑完，结束后弹一条系统通知 |
 | 完成后自动关闭 | 结果汇总显示 3 秒后窗口自己消失，不用手动关 |
-| 会直说这一次该不该用它 | 扫描件报「提取完成，共 50 页」；本身带文字的文件报「这类文件本身能直接打开读，其实不必转」，系统通知里也一样 |
+| 会直说这一次值不值 | 扫描件报「已识别 N 页，现在 AI 能读了」；大体积报「已压成纯文本，喂给 AI 更省 token」；小体积报「转好了。这文件 AI 本来就能直接读」。系统通知里同样如此 |
 | 不想等就点「停止转换」 | 立即中断当前文件，不再二次确认，剩余文件也不处理 |
 | 不抢焦点、不挡操作 | 窗口不置灰、不是模态框，可以随时切到别的程序继续干活 |
 
@@ -81,14 +87,16 @@ bash install.sh
 
 ## 能力范围
 
-主力是扫描件，其余格式属于顺带支持。
+主力是扫描件，大体积文档值得用，小体积的转完会告诉你下次不必。
 
 | 类型 | 扩展名 | 引擎 | 速度 | 定位 |
 |---|---|---|---|---|
-| 扫描版 PDF | pdf | Vision OCR | 每页约 0.3 秒 | **主力场景** |
-| 图片 | jpg、jpeg、png、tif、tiff、heic、bmp、webp | Vision OCR | 1-3 秒 | 主力场景 |
-| 文字版 PDF | pdf | MarkItDown | 秒级 | 顺带，转完会提示不必转 |
-| 文档 | docx、pptx、xlsx、xls、csv、html、epub、json、xml | MarkItDown | 秒级 | 顺带，转完会提示不必转 |
+| 扫描版 PDF | pdf | Vision OCR | 每页约 0.3 秒 | `scan`，必须转 |
+| 图片 | jpg、jpeg、png、tif、tiff、heic、bmp、webp | Vision OCR | 1-3 秒 | `scan`，必须转 |
+| 大体积文档 | pdf、docx、pptx、xlsx 等 | MarkItDown | 秒级 | `bulky`，值得转 |
+| 小体积文档 | pdf、docx、pptx、xlsx、html 等 | MarkItDown | 秒级 | `light`，AI 本来就能读 |
+
+大体积的判定是：原始文件至少 1MB，且转成纯文本后不到它的一半。达到这两条才算「转得有收益」。
 
 实测速度（M 系列芯片）：50 页扫描件约 14 秒，500 页约 100 秒。
 
@@ -129,16 +137,20 @@ bash repair.command        # 重建环境，等价 install.sh --repair
 
 ## 常见问题
 
-**完成后提示「这类文件本身能直接打开读」是什么意思**
+**为什么它说「这文件 AI 本来就能直接读」**
 
-说明这个文件带文字层，用不上 OCR。比如能选中文字的 PDF，或者一份 Word，直接打开就能读、就能复制，走这一趟只是多花几秒。结果仍然生成了，提示只是告诉你下次可以省掉这一步。
+说明这个文件带文字层、体积也不大，直接把原文件丢给 AI 就能读，不必先转成纯文本。结果仍然生成了，提示只是告诉你下次可以省这一步。
+
+**为什么同是 PDF，有时说「省 token」有时说「不必转」**
+
+看体积。原始文件 1MB 以上、转成纯文本后不到一半，才算「转得有收益」，这时会报省 token；否则体积本来就小，转了也省不下什么。
 
 **双击图标提示「无法打开，因为无法验证开发者」**
 右键点图标选「打开」，或执行 `xattr -dr com.apple.quarantine ~/Applications/Drop2MD.app`。这是本地编译应用没有公证的正常现象，不是恶意软件。
 
 **拖了文件没有任何反应**
 
-先看屏幕右上角有没有出现 `drop2md 转换` 窗口。没有窗口就先跑 `bash selftest.command` 看四项，多半是环境没装好，或仓库目录被移动过（App 里烧死了安装时的绝对路径，移动后要重跑 `bash install.sh`）。窗口出现了但进度一直不动、日志也停在旧时间，说明转换进程被杀，重拖一次即可。
+先看屏幕右上角有没有出现 `喂给AI` 窗口。没有窗口就先跑 `bash selftest.command` 看四项，多半是环境没装好，或仓库目录被移动过（App 里烧死了安装时的绝对路径，移动后要重跑 `bash install.sh`）。窗口出现了但进度一直不动、日志也停在旧时间，说明转换进程被杀，重拖一次即可。
 
 **进度窗口被我关掉了，转换还在跑吗**
 
@@ -166,7 +178,8 @@ drop2md/
 │   ├── ocr.swift           Vision OCR，PDF 逐页渲染识别，边识别边报进度
 │   ├── progress.swift      转换进度窗口，读进度文件画进度条
 │   ├── tidy.py             OCR 结果整理，去页眉页脚、还原标题
-│   └── make_test_page.py   自检用的中文样张，运行时现画
+│   ├── make_test_page.py   自检用的中文样张，运行时现画
+│   └── make_icon.py        生成应用图标，仓库里不放二进制图片
 └── droplet/
     ├── drop2md.applescript 拖拽应用的源码模板
     └── build-app.sh        把模板编译成 .app 并装到 ~/Applications
@@ -174,7 +187,7 @@ drop2md/
 
 安装后生成的目录（不在仓库里）：`venv/`（Python 环境）、`tools/ocr` 与 `tools/drop2md-ui`（编译产物）、`wheels/`（可选的离线包）。
 
-进度窗口的接口很简单，第三方脚本也能用：设置环境变量 `DROP2MD_PROGRESS=/tmp/p`，往该文件写「已完成 总数」，总数写 0 表示正在判断类型，写负数表示处理中但无法按页计。
+进度窗口的接口很简单，第三方脚本也能用：设置环境变量 `DROP2MD_PROGRESS=/tmp/p`，往该文件写「已完成 总数 类别」。类别可以省略，取值 `scan`（扫描件）、`bulky`（大体积）、`light`（小体积）、`img`（图片），决定窗口最后说什么话。总数写 0 表示正在判断类型，写负数表示处理中但无法按页计。
 
 ## 离线安装
 
@@ -196,7 +209,7 @@ bash install.sh --offline
 ## 卸载
 
 ```bash
-rm -rf ~/Applications/Drop2MD.app ~/Desktop/Drop2MD
+rm -rf ~/Applications/喂给AI.app ~/Desktop/喂给AI
 rm -rf ~/Library/Logs/drop2md.log
 rm -rf /path/to/drop2md          # 仓库目录，含 venv
 ```

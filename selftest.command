@@ -64,7 +64,7 @@ fi
 
 echo ""
 if [ "$ok" = "1" ]; then
-  echo "结论：一切正常，可以把文件拖到桌面 Drop2MD 图标上。"
+  echo "结论：一切正常，可以把文件拖到桌面「喂给AI」图标上。"
 else
   echo "结论：有问题。双击同目录的 repair.command 修复。"
   echo "日志：$LOG"

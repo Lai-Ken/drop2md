@@ -9,9 +9,12 @@ set -u
 
 BASE=$(cd "$(dirname "$0")/.." && pwd -P)
 TPL="$BASE/droplet/drop2md.applescript"
-APP="$HOME/Applications/Drop2MD.app"
-LINK="$HOME/Desktop/Drop2MD"
+APPNAME="喂给AI"
+APP="$HOME/Applications/$APPNAME.app"
+LINK="$HOME/Desktop/$APPNAME"
 TMPSCRIPT="${TMPDIR:-/tmp}/drop2md_build.applescript"
+ICON_DIR="$BASE/build"
+ICNS="$ICON_DIR/AppIcon.icns"
 
 die() { printf '构建失败：%s\n' "$*" >&2; exit 1; }
 
@@ -25,8 +28,46 @@ case "$BASE" in
 esac
 sed "s|__DROP2MD_HOME__|$BASE|g" "$TPL" > "$TMPSCRIPT" || die "生成脚本失败"
 
+# 图标现生成，仓库里不放二进制资源
+if [ ! -f "$ICNS" ]; then
+  PY=""
+  [ -x "$BASE/venv/bin/python" ] && PY="$BASE/venv/bin/python"
+  if [ -z "$PY" ]; then PY=$(command -v python3 2>/dev/null || true); fi
+  if [ -n "$PY" ]; then
+    mkdir -p "$ICON_DIR"
+    if "$PY" "$BASE/tools/make_icon.py" "$ICON_DIR" >/dev/null 2>&1; then
+      iconutil -c icns "$ICON_DIR/AppIcon.iconset" -o "$ICNS" 2>/dev/null || true
+    fi
+  fi
+fi
+
 rm -rf "$APP"
 osacompile -o "$APP" "$TMPSCRIPT" || die "osacompile 编译失败，模板语法可能有误"
+
+# 改掉 Finder 里显示的名字
+PLIST="$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleName $APPNAME" "$PLIST" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Delete :CFBundleDisplayName" "$PLIST" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $APPNAME" "$PLIST" 2>/dev/null
+
+# 换图标。模板自带的铅笔图标在 Assets.car 里，删掉它才会回落到 droplet.icns
+if [ -f "$ICNS" ]; then
+  cp "$ICNS" "$APP/Contents/Resources/droplet.icns"
+  rm -f "$APP/Contents/Resources/Assets.car"
+fi
+
+# 清掉旧名字的残留，免得桌面上摆着两个图标
+OLD_APP="$HOME/Applications/Drop2MD.app"
+OLD_LINK="$HOME/Desktop/Drop2MD"
+if [ "$OLD_APP" != "$APP" ] && [ -d "$OLD_APP" ]; then
+  rm -rf "$OLD_APP"
+  printf '  已移除旧应用 %s\n' "$OLD_APP"
+fi
+if [ "$OLD_LINK" != "$LINK" ] && [ -L "$OLD_LINK" ]; then
+  rm -f "$OLD_LINK"
+  printf '  已移除旧快捷方式 %s\n' "$OLD_LINK"
+fi
+
 rm -f "$TMPSCRIPT"
 
 # 桌面放符号链接，可重复执行且不会覆盖已有实体文件
@@ -35,6 +76,9 @@ if [ -e "$LINK" ] && [ ! -L "$LINK" ]; then
 else
   ln -sfn "$APP" "$LINK"
 fi
+
+# 让 Finder 立刻认出新名字和新图标
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" 2>/dev/null || true
 
 printf '  已安装 %s\n' "$APP"
 printf '  桌面快捷方式 %s\n' "$LINK"

@@ -26,7 +26,7 @@ func notify(_ text: String) {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
     let msg = text.replacingOccurrences(of: "\"", with: "'")
-    p.arguments = ["-e", "display notification \"\(msg)\" with title \"drop2md\""]
+    p.arguments = ["-e", "display notification \"\(msg)\" with title \"喂给AI\""]
     try? p.run()
 }
 
@@ -68,7 +68,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
                           styleMask: [.titled, .closable],
                           backing: .buffered,
                           defer: false)
-        window.title = "drop2md 转换"
+        window.title = "喂给AI"
         window.delegate = self
         window.isReleasedWhenClosed = false
         // 浮在普通窗口之上，避免被浏览器、微信等盖住；不是模态，别处照常操作
@@ -252,27 +252,37 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    // 收尾文案。核心目标是把「这一次其实没必要用我」讲清楚，
-    // 免得下次又为了一个本身能直接打开的文件等上几十秒。
+    // 收尾文案。判据是「AI 读这个文件有多费劲」，所以说法都落在喂给 AI 这件事上。
     func summaryText() -> String {
         if stopped {
             return "已停止：成功 \(okCount) 个，其余未处理"
         }
-        let needless = kinds.filter { $0 == "text" }.count
-        if needless > 0 {
-            if okCount == 1 {
-                return "转好了。这类文件本身能直接打开读，其实不必转"
+        if okCount == 1, let k = kinds.first {
+            switch k {
+            case "scan":
+                return lastTotal > 1
+                    ? "已识别 \(lastTotal) 页，现在 AI 能读了"
+                    : "识别完成，现在 AI 能读了"
+            case "bulky":
+                return "已压成纯文本，喂给 AI 更省 token"
+            case "light":
+                return "转好了。这文件 AI 本来就能直接读"
+            case "img":
+                return "图片已转成文字，可以喂给 AI 了"
+            default:
+                break
             }
-            if needless == okCount {
-                return "完成 \(okCount) 个。这些本身都能直接打开读，其实不必转"
-            }
-            return "完成：成功 \(okCount) 个，其中 \(needless) 个本身能直接读"
         }
-        if okCount == 1 && kinds.first == "scan" && lastTotal > 1 {
-            return "提取完成，共 \(lastTotal) 页"
-        }
-        var s = "完成：成功 \(okCount) 个"
+        let light = kinds.filter { $0 == "light" }.count
+        var s = "完成 \(okCount) 个"
         if failCount > 0 { s += "，失败 \(failCount) 个" }
+        if light > 0 {
+            if light == okCount {
+                s = "完成 \(okCount) 个。这些 AI 本来就能直接读"
+            } else {
+                s += "，其中 \(light) 个本来就能直接读"
+            }
+        }
         return s
     }
 

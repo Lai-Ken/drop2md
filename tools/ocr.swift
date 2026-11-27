@@ -68,11 +68,14 @@ func emit(_ text: String) {
     FileHandle.standardOutput.write(text.data(using: .utf8)!)
 }
 
-// 进度上报：把「已完成页数 总页数」原子写入环境变量指定的文件，供进度窗口轮询
+// 进度上报：把「已完成页数 总页数 类别」原子写入环境变量指定的文件，供进度窗口轮询。
+// 带上类别，是因为单独一帧「0 0 scan」存活时间太短，窗口轮询容易错过。
 let progressPath = ProcessInfo.processInfo.environment["DROP2MD_PROGRESS"]
+let progressKind = ProcessInfo.processInfo.environment["DROP2MD_KIND"] ?? ""
 func progress(_ done: Int, _ total: Int) {
     guard let p = progressPath, total > 0 else { return }
-    try? "\(done) \(total)\n".write(toFile: p, atomically: true, encoding: .utf8)
+    let tail = progressKind.isEmpty ? "" : " \(progressKind)"
+    try? "\(done) \(total)\(tail)\n".write(toFile: p, atomically: true, encoding: .utf8)
 }
 
 let isPDF = path.lowercased().hasSuffix(".pdf")
