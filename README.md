@@ -9,6 +9,8 @@
 ![markitdown](https://img.shields.io/badge/MarkItDown-0.1.9%20pinned-green)
 ![license](https://img.shields.io/badge/license-MIT-yellow)
 
+![拾字 正在转换一本 580 页的扫描书：第 37 / 580 页](docs/progress.png)
+
 ## 判断标准：AI 读这个文件费不费劲
 
 | 你的文件 | AI 读起来怎么样 | 该不该转 |
@@ -31,6 +33,14 @@
 ```
 
 ## 安装
+
+**[下载 v0.1.0](https://github.com/Lai-Ken/drop2md/releases/latest)** —— 点 `Source code (zip)`，解压，进到解压出来的目录里执行：
+
+```bash
+bash install.sh
+```
+
+也可以用 git：
 
 ```bash
 git clone https://github.com/Lai-Ken/drop2md.git
