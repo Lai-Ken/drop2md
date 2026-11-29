@@ -1,0 +1,58 @@
+name: build-binaries
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 环境信息
+        run: |
+          sw_vers
+          swiftc --version || true
+          xcodebuild -version || true
+
+      - name: 编译 OCR 与进度窗口
+        run: |
+          set -eux
+          # 不指定 target 的话，产物会把 runner 的系统版本写成 minos，用户装不上
+          swiftc -O -target arm64-apple-macos13.0 tools/ocr.swift -o ocr \
+            -framework Vision -framework PDFKit -framework AppKit -framework CoreGraphics
+          swiftc -O -target arm64-apple-macos13.0 tools/progress.swift -o drop2md-ui \
+            -framework AppKit -framework Foundation
+          for f in ocr drop2md-ui; do
+            file "$f"
+            otool -l "$f" | grep -A4 LC_BUILD_VERSION | head -6
+          done
+
+      - name: 冒烟测试
+        run: |
+          set -eux
+          ./ocr || true
+          test -x ocr
+          test -x drop2md-ui
+
+      - name: 上传到 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eux
+          TAG="${GITHUB_REF_NAME}"
+          cat > notes.md <<'EOF'
+          预编译的 OCR 与进度窗口二进制，由 GitHub Actions 在 macOS 14 arm64 上编译，最低支持 macOS 13。
+
+          安装脚本会自动下载这两个文件，所以没装 Xcode Command Line Tools 也能识别扫描件。
+
+          Prebuilt binaries for the OCR helper and the progress window, built on a macOS 14 arm64 runner with a macOS 13 deployment target. The installer downloads them automatically when swiftc is not available.
+          EOF
+          gh release create "$TAG" ocr drop2md-ui --title "拾字 $TAG" --notes-file notes.md \
+            || gh release upload "$TAG" ocr drop2md-ui --clobber
