@@ -104,9 +104,12 @@ case "$EXT" in
     KIND=scan
     # 先报「页数未知」让窗口转圈，OCR 一开口就会报出真实页数
     prog 0 0 scan
+    OCR_RC=0
     if [ -x "$OCR" ]; then
       # 把类别一并传给 OCR，让它每条进度都带上，窗口就不会漏判
-      DROP2MD_KIND=scan "$OCR" "$M" > "$OUT.raw" 2>>"$LOG"
+      DROP2MD_KIND=scan "$OCR" "$M" > "$OUT.raw" 2>>"$LOG" || OCR_RC=$?
+      # 中途失败也保留已识别的部分，但要在日志里留痕，否则用户只会看到「缺页」
+      [ "$OCR_RC" -eq 0 ] || echo "$STAMP OCR 退出码 $OCR_RC，结果可能缺页: $M" >> "$LOG"
     else
       echo "$STAMP OCR 组件缺失" >> "$LOG"
       exit 2
@@ -119,6 +122,8 @@ case "$EXT" in
       rm -f "$OUT.raw"
     else
       [ -s "$OUT.raw" ] && mv "$OUT.raw" "$OUT"
+      # 识别为空或整理失败时，别把空壳留在用户文件夹里
+      rm -f "$OUT.raw"
     fi
     finish
     ;;

@@ -1,0 +1,26 @@
+name: 想要什么格式 / 什么场景用不了
+description: 缺一个格式、某个场景没覆盖到，说一声。
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: scene
+    attributes:
+      label: 你的场景
+      description: 说文件是什么、从哪来的、要拿去干什么，比说「支持某某格式」有用得多
+      placeholder: 手机拍的实验报告照片，竖着一张一张拍，想合成一份 md 喂给 AI
+    validations:
+      required: true
+
+  - type: textarea
+    id: expect
+    attributes:
+      label: 你期望它怎么做
+    validations:
+      required: true
+
+  - type: textarea
+    id: workaround
+    attributes:
+      label: 现在你是怎么绕过去的
+      description: 有绕法就说，这能说明这个需求有多硬。没有就写「没有」。

@@ -1,0 +1,71 @@
+name: 转换失败 / 没反应
+description: 拖上去没反应、报错、或者结果少了内容。Something went wrong.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先跑一次自检，第 4 项直接贴它的输出：`bash selftest.command`
+
+        Please run `bash selftest.command` first — the output goes in the last field below.
+
+  - type: input
+    id: env
+    attributes:
+      label: macOS 版本和芯片
+      placeholder: macOS 15.1 / M2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: 是怎么装的
+      options:
+        - 下载 Release 的 zip，解压后 bash install.sh
+        - git clone 之后 bash install.sh
+        - 装好之后移动过仓库目录
+        - 记不清了
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: components
+    attributes:
+      label: install.sh 最后一屏里，哪几项显示「可用」
+      description: 没显示的那项就是问题所在，勾上你能看到的即可
+      options:
+        - label: 文档引擎（markitdown）
+        - label: OCR
+        - label: 进度窗口
+        - label: 桌面图标
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 做了什么 / 期望 / 实际
+      value: |
+        做了什么：
+        期望：
+        实际：
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: 日志最后 30 行
+      description: "`tail -30 ~/Library/Logs/drop2md.log`。没有这个文件就写「没有」。"
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: selfcheck
+    attributes:
+      label: selftest 的输出
+      description: "`bash selftest.command` 的结果，四项分别是什么"
+      render: shell
+    validations:
+      required: true

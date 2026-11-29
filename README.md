@@ -1,17 +1,93 @@
-# 拾字
+# 拾字 · drop2md
 
-把文件拖到桌面图标上，本机转成一份纯文本，紧挨着原文件放。全程离线，文件不上传任何服务器。
+Drag a PDF, a Word file, or a photo of a lecture slide onto the icon on your desktop — you get a plain-text `.md` file right next to it. Everything runs on your Mac; nothing is uploaded.
 
-仓库名沿用了 `drop2md`，桌面上的应用名是**拾字**。
+*拾字* (shí zì) — "picking up the characters". The repo keeps its old name `drop2md`.
+
+![drop2md progress window while converting a 580-page scan](docs/progress.png)
 
 ![platform](https://img.shields.io/badge/platform-macOS%2013%2B%20Apple%20Silicon-lightgrey)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![markitdown](https://img.shields.io/badge/MarkItDown-0.1.9%20pinned-green)
 ![license](https://img.shields.io/badge/license-MIT-yellow)
 
-![拾字 正在转换一本 580 页的扫描书：第 37 / 580 页](docs/progress.png)
+[English](#english) · [中文说明](#中文说明)
 
-## 判断标准：AI 读这个文件费不费劲
+## English
+
+### Why this exists
+
+Feeding a scanned textbook, a photo of the blackboard, or a 200-page PDF to an LLM is painful: there is no text layer to extract, or the file is too large to upload. This tool turns those files into clean Markdown, using macOS's built-in Vision OCR. Locally — the file never leaves the machine.
+
+### What it handles
+
+| Your file | Route | Speed |
+|---|---|---|
+| Scanned PDF, photo of a page, screenshot | Vision OCR (Simplified Chinese + English, accurate mode) | ~0.3 s / page |
+| PDF with a text layer, Word, PPT, Excel, HTML, EPUB | MarkItDown | seconds |
+| Images (jpg / png / heic / tif / webp) | Vision OCR | 1–3 s |
+
+It decides on its own: extracted text divided by page count, fewer than 100 characters per page means "this is a scan", so it re-runs the file through OCR.
+
+After OCR a cleanup pass removes running headers and page numbers, restores `Chapter N` / `Section N` as headings, and strips table-of-contents dot leaders.
+
+### The part that is different
+
+Most converters just say "done". This one also tells you whether converting was worth it:
+
+- scanned file → *"recognised 50 pages — AI can read it now"*
+- bulky text PDF → *"compressed to plain text — saves tokens"*
+- small text file → *"converted. AI could already read this one."*
+
+### Requirements
+
+- macOS 13 or newer, Apple Silicon
+- Xcode Command Line Tools (`xcode-select --install`) — to compile the OCR helper
+- Python 3.11+ on the machine
+
+There is **no prebuilt binary yet**: the installer compiles a small Swift helper and builds the app locally. First install downloads 100–150 MB of Python dependencies.
+
+### Install
+
+**[Download v0.1.0](https://github.com/Lai-Ken/drop2md/releases/latest)** — grab `Source code (zip)`, unzip, then:
+
+```bash
+cd drop2md-0.1.0
+bash install.sh
+```
+
+`bash install.sh`, not `./install.sh` — a downloaded zip loses the executable bit.
+
+That creates a private Python environment, installs MarkItDown, compiles the OCR helper and the progress window, and places `拾字.app` in `~/Applications` with a shortcut on your desktop.
+
+### Self-test
+
+```bash
+bash selftest.command   # four checks, exit code 0 means all good
+bash repair.command     # rebuild the environment
+```
+
+### Known limitations, short version
+
+1. Apple Silicon only. OCR relies on the system Vision framework; Intel Macs and Windows are out.
+2. OCR preserves reading order only. Tables, multi-column layouts and formulas will be mangled.
+3. Output is a draft. Digits, decimals, `l` vs `1`, and similar CJK characters come out wrong — proofread anything that matters.
+4. The app is not notarised. First launch: right-click the icon → Open.
+5. MarkItDown is pinned at 0.1.9 for reproducible behaviour.
+
+### License
+
+MIT — see [LICENSE](LICENSE).
+
+---
+
+## 中文说明
+
+把文件拖到桌面图标上，本机转成一份纯文本，紧挨着原文件放。全程离线，文件不上传任何服务器。
+
+仓库名沿用了 `drop2md`，桌面上的应用名是**拾字**。
+
+### 判断标准：AI 读这个文件费不费劲
 
 | 你的文件 | AI 读起来怎么样 | 该不该转 |
 |---|---|---|
@@ -32,7 +108,7 @@
 学习资料/讲义扫描件.pdf  ──拖──▶  学习资料/讲义扫描件.md
 ```
 
-## 安装
+### 安装
 
 **[下载 v0.1.0](https://github.com/Lai-Ken/drop2md/releases/latest)** —— 点 `Source code (zip)`，解压，进到解压出来的目录里执行：
 
@@ -54,7 +130,7 @@ bash install.sh
 
 需要 macOS 13 以上、Apple Silicon 芯片。需要命令行工具：如果提示缺 `swiftc`，执行 `xcode-select --install` 后重跑。
 
-## 使用
+### 使用
 
 三种用法，任选：
 
@@ -77,7 +153,7 @@ bash install.sh
 | 不想等就点「停止转换」 | 立即中断当前文件，不再二次确认，剩余文件也不处理 |
 | 不抢焦点、不挡操作 | 窗口不置灰、不是模态框，可以随时切到别的程序继续干活 |
 
-## 工作原理
+### 工作原理
 
 转换分成两条路径，程序自动判断走哪条。
 
@@ -95,7 +171,7 @@ bash install.sh
 
 整理失败不影响转换，会自动退回逐页原文。
 
-## 能力范围
+### 能力范围
 
 主力是扫描件，大体积文档值得用，小体积的转完会告诉你下次不必。
 
@@ -112,7 +188,7 @@ bash install.sh
 
 不支持：加密文档、整页手写笔记（识别率很低）、纯图形无文字的页面。
 
-## 自检与修复
+### 自检与修复
 
 ```bash
 bash selftest.command      # 四项体检，退出码 0 表示全部通过
@@ -132,7 +208,7 @@ bash repair.command        # 重建环境，等价 install.sh --repair
 
 日志在 `~/Library/Logs/drop2md.log`，可以用环境变量 `DROP2MD_LOG` 改位置。
 
-## 已知限制
+### 已知限制
 
 这一段请认真读，它决定了这个工具适合做什么。
 
@@ -145,7 +221,7 @@ bash repair.command        # 重建环境，等价 install.sh --repair
 7. **首次安装需要联网。** 约 100-150MB。弱网环境建议先在有网的地方生成离线包，见下一节。
 8. **`mdls` 被禁用时页数估算会失真。** 判定扫描件依赖 Spotlight 的元数据，若系统关闭了 Spotlight 索引，页数会退化成 1，带水印说明页的扫描书可能被误判成文字版。
 
-## 常见问题
+### 常见问题
 
 **为什么它说「这文件 AI 本来就能直接读」**
 
@@ -175,7 +251,7 @@ bash repair.command        # 重建环境，等价 install.sh --repair
 **想让 OCR 更准**
 默认 200dpi。可以手动指定：`./tools/ocr 书.pdf 300`，代价是更慢。
 
-## 目录结构
+### 目录结构
 
 ```
 drop2md/
@@ -199,7 +275,7 @@ drop2md/
 
 进度窗口的接口很简单，第三方脚本也能用：设置环境变量 `DROP2MD_PROGRESS=/tmp/p`，往该文件写「已完成 总数 类别」。类别可以省略，取值 `scan`（扫描件）、`bulky`（大体积）、`light`（小体积）、`img`（图片），决定窗口最后说什么话。总数写 0 表示正在判断类型，写负数表示处理中但无法按页计。
 
-## 离线安装
+### 离线安装
 
 在有网的机器上，先生成离线包：
 
@@ -216,7 +292,7 @@ bash install.sh --offline
 
 `wheels/` 已被 `.gitignore` 排除，不会误提交。
 
-## 卸载
+### 卸载
 
 ```bash
 rm -rf ~/Applications/拾字.app ~/Desktop/拾字
@@ -224,7 +300,7 @@ rm -rf ~/Library/Logs/drop2md.log
 rm -rf /path/to/drop2md          # 仓库目录，含 venv
 ```
 
-## 依赖与许可
+### 依赖与许可
 
 本项目本身以 MIT 许可证发布，见 `LICENSE`。
 
@@ -244,6 +320,6 @@ Apple Vision、PDFKit、AppKit 是 macOS 系统框架，随系统提供，不涉
 
 依赖通过 pip 安装在用户自己的机器上，仓库不包含这些库的二进制文件。
 
-## 免责
+### 免责
 
 转换结果是机器识别的产物，不保证准确。涉及实验数据、医学信息、法律文件、财务数字的内容，务必对照原件核对后再使用。
