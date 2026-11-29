@@ -49,10 +49,9 @@ There is **no signed `.app` yet** — the installer builds the desktop app on yo
 
 ### Install
 
-**[Download v0.1.3](https://github.com/Lai-Ken/drop2md/releases/latest)** — grab `Source code (zip)`, unzip, then:
+**[Download the latest release](https://github.com/Lai-Ken/drop2md/releases/latest)** — grab `Source code (zip)`, unzip it, then run the installer from inside the unzipped folder (its name carries the version):
 
 ```bash
-cd drop2md-0.1.3
 bash install.sh
 ```
 
@@ -110,7 +109,7 @@ MIT — see [LICENSE](LICENSE).
 
 ### 安装
 
-**[下载 v0.1.3](https://github.com/Lai-Ken/drop2md/releases/latest)** —— 点 `Source code (zip)`，解压，进到解压出来的目录里执行：
+**[下载最新版](https://github.com/Lai-Ken/drop2md/releases/latest)** —— 点 `Source code (zip)`，解压，进到解压出来的那个目录（名字后面带版本号）里执行：
 
 ```bash
 bash install.sh
