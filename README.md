@@ -42,10 +42,10 @@ Most converters just say "done". This one also tells you whether converting was 
 ### Requirements
 
 - macOS 13 or newer, Apple Silicon
-- Xcode Command Line Tools (`xcode-select --install`) — to compile the OCR helper
+- Xcode Command Line Tools — **optional now**. Without them the installer downloads prebuilt OCR binaries from the latest release.
 - Python 3.11+ on the machine
 
-There is **no prebuilt binary yet**: the installer compiles a small Swift helper and builds the app locally. First install downloads 100–150 MB of Python dependencies.
+There is **no signed `.app` yet** — the installer builds the desktop app on your machine and pulls 100–150 MB of Python dependencies the first time. The OCR helper and the progress window come either from `swiftc`, if you have it, or from prebuilt binaries attached to the latest release.
 
 ### Install
 
@@ -126,9 +126,9 @@ bash install.sh
 
 必须用 `bash install.sh`，不要用 `./install.sh`。从 GitHub 下载的压缩包会丢失可执行位，直接运行会报 `Permission denied`，脚本内部会自己补回权限。
 
-安装过程会做五件事：建一个独立的 Python 环境、装 MarkItDown 依赖、用 `swiftc` 编译 OCR 组件、编译进度窗口、生成图标并把 `拾字.app` 装到 `~/Applications`（同时建一个桌面快捷方式）。首次安装需要联网下载约 100-150MB。
+安装过程会做五件事：建一个独立的 Python 环境、装 MarkItDown 依赖、用 `swiftc` 编译 OCR 组件、编译进度窗口、生成图标并把 `拾字.app` 装到 `~/Applications`（同时建一个桌面快捷方式）。首次安装需要联网下载约 100-150MB。没有 `swiftc` 时，OCR 和进度窗口会从最新 Release 下载预编译版，跳过编译。
 
-需要 macOS 13 以上、Apple Silicon 芯片。需要命令行工具：如果提示缺 `swiftc`，执行 `xcode-select --install` 后重跑。
+需要 macOS 13 以上、Apple Silicon 芯片。有 `swiftc` 就在本机编译，没有就下载预编译二进制——**不再必须先装 Xcode 命令行工具**。
 
 ### 使用
 
@@ -213,7 +213,7 @@ bash repair.command        # 重建环境，等价 install.sh --repair
 这一段请认真读，它决定了这个工具适合做什么。
 
 1. **只支持 Apple Silicon 和 macOS 13 以上。** OCR 依赖系统的 Vision 框架，Windows 和 Intel Mac 无法使用。Intel 机器加 `--force` 后文档转换仍可用，扫描件识别不可用。
-2. **必须装命令行工具。** 没装 Xcode Command Line Tools 时没有 `swiftc`，OCR 编译不出来，只能转文档类文件。
+2. **没有 `swiftc` 时会下载预编译二进制。** 只有在本机没有 `swiftc`、同时又拒绝联网时，OCR 才会不可用，那时只能转文档类文件。
 3. **扫描件的表格、多栏排版、公式会走形。** OCR 只保留文字的阅读顺序，不重建版面。一张三列表格转出来是竖着排列的词条，双栏论文会串行，化学式下标会掉位置。需要表格数据时请回原 PDF 看。
 4. **MarkItDown 锁死在 0.1.9。** 版本固定换来行为稳定，代价是新格式支持拿不到。想升级就删掉 `venv/` 后联网重装，但更高的版本未经验证。
 5. **转换结果是草稿，不是成品。** 数字、小数点、字母 l 与数字 1、中文「己」与「已」这类都会出错，涉及数据时要人眼校对。

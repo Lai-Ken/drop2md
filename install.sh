@@ -118,13 +118,40 @@ else
   say "  完成：$("$BASE/venv/bin/markitdown" --version 2>&1 | head -1)"
 fi
 
-# ---------- 3. OCR ----------
-step 5/6 "编译 OCR 组件"
+# ---------- 3. OCR 与进度窗口 ----------
+# 没有 swiftc、或者编译失败时，从最新 Release 下载预编译二进制兜底。
+# curl 下载不会带上 quarantine 属性，所以拿到就能跑，用户不用再敲 xattr。
+PREBUILT_URL="https://github.com/Lai-Ken/drop2md/releases/latest/download"
+fetch_prebuilt() {  # $1 文件名  $2 目标路径
+  _name=$1; _dest=$2
+  [ "$OFFLINE" -eq 1 ] && return 1
+  command -v curl >/dev/null 2>&1 || return 1
+  say "  下载预编译的 ${_name}"
+  curl -fsSL --retry 2 --connect-timeout 15 "$PREBUILT_URL/$_name" -o "$_dest.part" 2>/dev/null \
+    || { rm -f "$_dest.part"; return 1; }
+  # 只认 Mach-O 头，防止把出错页面存成二进制
+  _magic=$(head -c 4 "$_dest.part" 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  if [ "$_magic" != "cffaedfe" ]; then
+    rm -f "$_dest.part"
+    return 1
+  fi
+  mv "$_dest.part" "$_dest"
+  chmod 755 "$_dest"
+  say "  已下载：${_name}"
+  return 0
+}
+
+step 5/6 "准备 OCR 组件"
 if [ "$REPAIR" -eq 0 ] && [ -x "$BASE/tools/ocr" ]; then
   say "  已存在，跳过（要重编请用 --repair）"
 elif ! command -v swiftc >/dev/null 2>&1; then
-  warn "没找到 swiftc，OCR 不可用；Word/PPT/Excel/HTML/文字版 PDF 仍可转换"
-  warn "装上命令行工具后重跑：xcode-select --install"
+  warn "没找到 swiftc（未安装 Xcode Command Line Tools）"
+  if fetch_prebuilt ocr "$BASE/tools/ocr"; then
+    say "  扫描件识别可用，不需要再装命令行工具"
+  else
+    warn "下载失败：OCR 不可用；Word/PPT/Excel/HTML/文字版 PDF 仍可转换"
+    warn "装上命令行工具后重跑：xcode-select --install"
+  fi
 else
   SRC="$BASE/tools/ocr.swift"
   OUT="$BASE/tools/ocr"
@@ -151,17 +178,24 @@ else
         fi
       done
       if [ "$OK" -eq 0 ]; then
-        warn "编译失败，OCR 不可用；文档类文件仍可转换"
-        warn "完整报错在 /tmp/drop2md_swiftc.log"
+        warn "本机编译失败（完整报错在 /tmp/drop2md_swiftc.log）"
+        if fetch_prebuilt ocr "$BASE/tools/ocr"; then
+          say "  已改用下载的预编译版"
+        else
+          warn "下载也失败：OCR 不可用；文档类文件仍可转换"
+        fi
       fi
     fi
   fi
 fi
 
-# 进度窗口程序：编不出来也不阻塞转换，只是没有进度条
+# 进度窗口程序：没有它也能转换，只是没有进度条
 if [ -x "$BASE/tools/drop2md-ui" ] && [ "$REPAIR" -eq 0 ]; then
   :
-elif command -v swiftc >/dev/null 2>&1; then
+elif ! command -v swiftc >/dev/null 2>&1; then
+  fetch_prebuilt drop2md-ui "$BASE/tools/drop2md-ui" \
+    || warn "进度窗口不可用，拖拽时会退化为无进度模式"
+else
   say "  编译进度窗口"
   UISRC="$BASE/tools/progress.swift"
   UIOUT="$BASE/tools/drop2md-ui"
@@ -182,7 +216,9 @@ elif command -v swiftc >/dev/null 2>&1; then
   if [ "$UI_OK" -eq 1 ]; then
     say "  进度窗口 完成"
   else
-    warn "进度窗口编译失败，拖拽时会退化为无进度模式（报错在 /tmp/drop2md_ui.log）"
+    warn "进度窗口编译失败（报错在 /tmp/drop2md_ui.log）"
+    fetch_prebuilt drop2md-ui "$BASE/tools/drop2md-ui" \
+      || warn "下载也失败，拖拽时会退化为无进度模式"
   fi
 fi
 
