@@ -43,6 +43,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var index = 0
     var okCount = 0
     var failCount = 0
+    // 有结果但缺页的文件：退出码 5。单独计数，绝不能并进 okCount，
+    // 否则「完成」会把漏页说成转好了。
+    var partialCount = 0
+    var missingPages = 0
     var finished = false
     var hiddenByUser = false
     var stopped = false
@@ -161,6 +165,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         try? FileManager.default.removeItem(atPath: progPath)
         currentKind = ""
+        missingPages = 0
         titleLabel.stringValue = files[index].0
         let prefix = files.count > 1 ? "文件 \(index + 1)/\(files.count) · " : ""
         statusLabel.stringValue = prefix + "正在解析…"
@@ -190,6 +195,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.kinds.append(k.isEmpty ? self.currentKind : k)
                 if proc.terminationStatus == 0 {
                     self.okCount += 1
+                } else if proc.terminationStatus == 5 {
+                    // 转了但缺页：结果留在原地，同时如实说出缺了几页
+                    self.partialCount += 1
                 } else {
                     self.failCount += 1
                     logLine("\(Date()) 转换失败 退出码 \(proc.terminationStatus): \(self.files[self.index].1)")
@@ -215,7 +223,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // 必须按任意空白切分：文件末尾带换行，直接 split(separator:" ") 会让 "50\n" 解析失败
         let tokens = text.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" })
         let kind = tokens.count >= 3 ? String(tokens[2]) : ""
-        if !kind.isEmpty { currentKind = kind }
+        if !kind.isEmpty && kind != "-" { currentKind = kind }
+        // 第四段：OCR 自己报出缺了几页。只有真缺页时才存在。
+        if tokens.count >= 4, let miss = Int(tokens[3]) { missingPages = miss }
         let parts = tokens.compactMap { Int($0) }
         guard parts.count >= 2 else { return }
         let prefix = files.count > 1 ? "文件 \(index + 1)/\(files.count) · " : ""
@@ -257,6 +267,18 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if stopped {
             return "已停止：成功 \(okCount) 个，其余未处理"
         }
+        // 缺页要压过一切漂亮话：先说缺口，再说生成了什么
+        if partialCount > 0 {
+            let miss = missingPages > 0 ? missingPages : 0
+            let gap = miss > 0 ? "缺 \(miss) 页" : "有页面没认出来"
+            let total = okCount + partialCount
+            if total == 1 && failCount == 0 {
+                return "完成了，但有 \(gap)（结果已保存，日志里记着）"
+            }
+            var s = "完成 \(total) 个，其中 \(partialCount) 个有缺页"
+            if failCount > 0 { s += "，失败 \(failCount) 个" }
+            return s
+        }
         if okCount == 1, let k = kinds.first {
             switch k {
             case "scan":
@@ -290,7 +312,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
         finished = true
         if bar.isIndeterminate { bar.stopAnimation(nil) }
         bar.isIndeterminate = false
-        bar.doubleValue = stopped ? 0 : 1
+        // 缺页时不打满进度条：视觉上也不能暗示「全好了」
+        bar.doubleValue = stopped ? 0 : (partialCount > 0 ? 0.99 : 1)
         let summary = summaryText()
         statusLabel.stringValue = summary
         hideButton.title = "关闭"

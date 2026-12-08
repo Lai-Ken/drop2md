@@ -17,6 +17,11 @@ OCR="$BASE/tools/ocr"
 LOG="${DROP2MD_LOG:-$HOME/Library/Logs/drop2md.log}"
 STAMP=$(date '+%F %T')
 mkdir -p "$(dirname "$LOG")" 2>/dev/null
+# 日志写不了不能连累转换：所有 >>"$LOG" 的重定向一旦打不开文件，
+# 整条命令都不会执行，转换会莫名失败。先探一次，不行就退到 /dev/null。
+if ! ( : >> "$LOG" ) 2>/dev/null; then
+  LOG=/dev/null
+fi
 
 if [ ! -x "$MD" ]; then
   echo "$STAMP 环境缺失: $MD" >> "$LOG" 2>/dev/null
@@ -60,11 +65,27 @@ SRC_BYTES=$(wc -c < "$M" | tr -d ' ')
 KIND=light
 
 # 收尾不写进度：窗口靠进程退出判断完成，页数由 OCR 自己报（mdls 读不到 /tmp 等未索引位置）
+# 但「有输出」不等于「转对了」：缺页的结果必须让窗口看见，否则卖点就是假话。
+# 退出码约定：0 完整成功 / 5 有结果但缺 N 页 / 2 彻底失败
+MISSING=0
+OCR_RC=0
 finish() {
-  if [ -s "$OUT" ]; then exit 0; fi
-  rm -f "$OUT"
-  echo "$STAMP 转换失败: $M" >> "$LOG"
-  exit 2
+  # 只有空白（含只有一个换行）也算没转出东西：别把空壳却说成成功
+  if [ ! -s "$OUT" ] || [ -z "$(tr -d '[:space:]' < "$OUT" 2>/dev/null)" ]; then
+    rm -f "$OUT"
+    echo "$STAMP 转换失败（无有效内容）: $M" >> "$LOG"
+    exit 2
+  fi
+  # 引擎自己报了缺页，或引擎中途以非零码退出：都算「有结果但不完整」。
+  # 以前这里只看输出非空，100 页缺 5 页也退出 0，界面就说「完成」——这是假话。
+  if [ "$MISSING" -gt 0 ] || [ "$OCR_RC" -ne 0 ]; then
+    [ "$MISSING" -gt 0 ] || MISSING=1
+    # 变量紧贴中文标点时必须加花括号：${OCR_RC}，否则 sh 会把标点的第一个字节
+    # 当成变量名的一部分，日志里就会缺字（原来这行就踩了这个坑）
+    echo "$STAMP 已生成但不完整，缺 ${MISSING} 页（引擎退出码 ${OCR_RC}）: $M" >> "$LOG"
+    exit 5
+  fi
+  exit 0
 }
 
 # 进度上报：写「已完成 总数 类别」到窗口进程指定的文件，没有该变量就什么都不做
@@ -104,16 +125,23 @@ case "$EXT" in
     KIND=scan
     # 先报「页数未知」让窗口转圈，OCR 一开口就会报出真实页数
     prog 0 0 scan
-    OCR_RC=0
+    ERR="$OUT.err"
     if [ -x "$OCR" ]; then
       # 把类别一并传给 OCR，让它每条进度都带上，窗口就不会漏判
-      DROP2MD_KIND=scan "$OCR" "$M" > "$OUT.raw" 2>>"$LOG" || OCR_RC=$?
-      # 中途失败也保留已识别的部分，但要在日志里留痕，否则用户只会看到「缺页」
-      [ "$OCR_RC" -eq 0 ] || echo "$STAMP OCR 退出码 $OCR_RC，结果可能缺页: $M" >> "$LOG"
+      # stderr 单独接一份：缺页标记在里面，既要进日志，也要能数出来
+      DROP2MD_KIND=scan "$OCR" "$M" > "$OUT.raw" 2>"$ERR" || OCR_RC=$?
+      [ -s "$ERR" ] && cat "$ERR" >> "$LOG" 2>/dev/null
+      if [ "$OCR_RC" -eq 6 ]; then
+        MISSING=$(sed -n 's/^DROP2MD_MISSING \([0-9][0-9]*\).*/\1/p' "$ERR" | head -1)
+        case "$MISSING" in ''|*[!0-9]*) MISSING=1 ;; esac
+      fi
+      [ "$OCR_RC" -eq 0 ] || echo "$STAMP OCR 退出码 ${OCR_RC}，结果可能缺页: $M" >> "$LOG"
     else
       echo "$STAMP OCR 组件缺失" >> "$LOG"
+      rm -f "$ERR"
       exit 2
     fi
+    rm -f "$ERR"
     # 去掉页眉页脚、还原章节标题；失败就退回逐页原文
     PY="$BASE/venv/bin/python"
     [ -x "$PY" ] || PY=$(command -v python3 2>/dev/null)
@@ -131,7 +159,7 @@ case "$EXT" in
     KIND=img
     prog 0 1 img
     if [ -x "$OCR" ]; then
-      "$OCR" "$M" > "$OUT" 2>>"$LOG"
+      "$OCR" "$M" > "$OUT" 2>>"$LOG" || OCR_RC=$?
       prog 1 1 img
       finish
     fi

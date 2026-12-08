@@ -42,8 +42,12 @@ chap = re.compile(r"^第\s*[一二三四五六七八九十百零〇]+\s*章")
 sect = re.compile(r"^第\s*[一二三四五六七八九十百零〇]+\s*节")
 num2 = re.compile(r"^[一二三四五六七八九十]+\s*[、.]")
 leader = re.compile(r"[⋯…·•.．]{2,}\s*\d*\s*$")
+# 只用于目录行：去掉引导点和目录条目末尾的页码/标点；
+# 不要作用到正文行，否则「请注意：」会被改成「请注意」。
 tail = re.compile(r"[⋯…·•．:：,，]\s*$")
 pageno = re.compile(r"^\d{1,4}$")
+# 以这些符号收尾的行是一句话的结束，不是标题的折行续写
+tail_punct = re.compile(r"[。！？：；，、…]$")
 
 out, seen = [], set()
 for no in sorted(pages):
@@ -61,12 +65,11 @@ for no in sorted(pages):
             if t:
                 out.append(t)
             continue
-        l = tail.sub("", l).strip()
-        if not l:
-            continue
         if is_toc:
             out.append(l)
             continue
+        # 正文行一律原样保留：行尾的「：」，。「、」是作者写的标点，
+        # 不能当成 OCR 噪声删掉。只有目录行和页眉页脚才允许清理。
         key = norm(l)
         is_head = chap.match(l) and len(l) <= 30
         is_sub = sect.match(l) and len(l) <= 40
@@ -79,7 +82,9 @@ for no in sorted(pages):
             seen.add(key)
             title = re.sub(r"\s*\d+$", "", l).strip()
             nxt = lines[idx + 1] if idx + 1 < len(lines) else ""
-            joinable = 0 < len(nxt) <= 12 and not nxt.endswith("。") and (
+            # 折行续写才合并。以标点收尾的短行是正文第一句（「请注意：」「如下：」），
+            # 合并会把正文吞进标题。
+            joinable = 0 < len(nxt) <= 12 and not tail_punct.search(nxt) and (
                 (len(title) <= 12 and len(nxt) <= 8) or norm(title + nxt) in heads)
             if joinable:
                 title = title + nxt
