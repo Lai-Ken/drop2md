@@ -35,7 +35,8 @@ After OCR a cleanup pass removes running headers and page numbers, restores `Cha
 
 Most converters just say "done". This one also tells you whether converting was worth it:
 
-- scanned file → *"recognised 50 pages — AI can read it now"*
+- scanned file → *"recognised 50 pages — AI can read it now"
+- a few pages the OCR could not read → *"done, but 3 pages are missing"* — never plain *"done"*
 - bulky text PDF → *"compressed to plain text — saves tokens"*
 - small text file → *"converted. AI could already read this one."*
 
@@ -145,10 +146,11 @@ bash install.sh
 
 | 行为 | 说明 |
 |---|---|
+| 缺页会直说 | 多数页面认出来了、但有几页没认出字（空白页、整页插图、手写页）时，结论不是「完成」，而是「完成了，但有缺 3 页」，进度条也不会打满。日志里记着是哪几页 |
 | 进度来自转换进程本身 | 每识别完一页就更新，不是按时间瞎猜。Word、PPT 这类无法按页计的工作量显示流动条纹 |
 | 想让它消失就点「隐藏窗口」或窗口左上角的红点 | 只是隐藏，转换照常在后台跑完，结束后弹一条系统通知 |
 | 完成后自动关闭 | 结果汇总显示 3 秒后窗口自己消失，不用手动关 |
-| 会直说这一次值不值 | 扫描件报「已识别 N 页，现在 AI 能读了」；大体积报「已压成纯文本，喂给 AI 更省 token」；小体积报「转好了。这文件 AI 本来就能直接读」。系统通知里同样如此 |
+| 会直说这一次值不值 | 扫描件报「已识别 N 页，现在 AI 能读了」；大体积报「已压成纯文本，喂给 AI 更省 token」；小体积报「转好了。这文件 AI 本来就能直接读」。有页面没认出来时，不说「完成」而说「完成了，但有缺 N 页」。系统通知里同样如此 |
 | 不想等就点「停止转换」 | 立即中断当前文件，不再二次确认，剩余文件也不处理 |
 | 不抢焦点、不挡操作 | 窗口不置灰、不是模态框，可以随时切到别的程序继续干活 |
 
@@ -190,11 +192,11 @@ bash install.sh
 ### 自检与修复
 
 ```bash
-bash selftest.command      # 四项体检，退出码 0 表示全部通过
+bash selftest.command      # 五项体检，退出码 0 表示全部通过
 bash repair.command        # 重建环境，等价 install.sh --repair
 ```
 
-自检检查四件事：MarkItDown 是否可用、OCR 组件是否可用、一次真实的 HTML 转换、一次真实的图片识别。第四项会在运行时用 Pillow 现画一张中文样张再识别，仓库里不放任何测试图片。
+自检检查五件事：MarkItDown 是否可用、OCR 组件是否可用、一次真实的 HTML 转换、一次真实的图片识别，以及**缺页是否被如实报告**。第四项会在运行时用 Pillow 现画一张中文样张再识别，第五项现造一份有一页空白的 PDF，必须返回退出码 5 才算通过——这一条守的是「它敢告诉你值不值」这个卖点。仓库里不放任何测试图片。
 
 `install.sh` 支持的参数：
 
